@@ -110,6 +110,7 @@ What is still wrong, kept visible on purpose:
 - The extractive model quotes sentences; it does not answer in its own words and can return a sentence that is on topic but does not contain the specific fact asked for.
 - Support checking is word overlap, so it catches fabricated or misattributed citations but not subtle meaning errors. Citations prove *where* text came from, not that the answer is right.
 - Requested-attribute checks are finite lexical guards, not entailment checks. The former `comple` (`complemento` vs `completa`) and `habil`/`natura` (`hábil`, `naturaleza`, `recursos naturales`) prefix collisions are fixed (`<number> hábiles/naturales` matches digits or spelled-out cardinals as whole words); the remaining markers were audited against synthetic sentences and no collision was found, but the audit is not exhaustive. Deadline intent covers `plazo`/`tiempo` and a short list of phrases (`hasta cuándo`, `fecha límite`, `último día`, …); other deadline phrasings are not detected. See ADR 0005 for other retained failure modes.
+- Count questions accept a number only when it sits next to a post noun (`ocho plazas`, `8 nuevas plazas`, `plazas: 8`); a bare date such as "8 de noviembre" no longer counts. The rule is deliberately narrow, so an unusually phrased valid count (for example a number separated from `plazas` by more than two words) is treated as missing evidence and the answer abstains. No golden case changed.
 - Not legal advice. BOE texts are reused under the BOE reuse licence; see `tests/fixtures/boe/SOURCES.md`.
 
 ## Layout

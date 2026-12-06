@@ -511,3 +511,38 @@ def test_deadline_evidence_ignores_words_sharing_a_stem_with_period_terms(claim:
 )
 def test_deadline_evidence_still_accepts_period_phrases(claim: str) -> None:
     assert _has_evidence("deadline", claim, stems(claim))
+
+
+# --- quantity evidence must denote a post count (SR08) ---
+
+
+@pytest.mark.parametrize(
+    ("claim", "expected"),
+    [
+        ("Publicado el 8 de noviembre de 2026.", False),
+        ("El plazo termina el 8 de noviembre; se convocan plazas.", False),
+        ("El sueldo base es de 1.200 euros mensuales.", False),
+        ("Se convocan ocho plazas de Subalterno/a.", True),
+        ("Se convocan 8 plazas de Subalterno/a.", True),
+        ("Una plaza de Subalterno.", True),
+        ("Se ofertan dos nuevas vacantes.", True),
+        ("Plazas: 8", True),
+        ("Se cubren veinte puestos de Agente.", True),
+    ],
+)
+def test_quantity_evidence_requires_number_next_to_post_noun(claim: str, expected: bool) -> None:
+    assert _has_evidence("quantity", claim, stems(claim)) is expected
+
+
+def test_count_question_citing_publication_date_sentence_abstains() -> None:
+    dated = chunk(
+        10,
+        "Ayuntamiento de Torrox",
+        "Publicado el 8 de noviembre de 2026. Se convocan plazas de Subalterno/a.",
+    )
+    ans = answer_question(
+        ONE_Q,
+        FakeRetriever([dated]),
+        ScriptedModel("Publicado el 8 de noviembre de 2026. [1]"),
+    )
+    assert ans.abstained and ans.reason == "missing_requested_attribute"

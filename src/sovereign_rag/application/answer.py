@@ -151,6 +151,15 @@ _CARDINALS = frozenset(
 _DEADLINE_PERIOD = re.compile(
     r"\b(?:\d+|" + "|".join(sorted(_CARDINALS)) + r")\s+(?:habiles|naturales)\b"
 )
+_POST_NOUN = r"(?:plazas?|puestos?|vacantes?)"
+_NUMBER = r"(?:\d+|" + "|".join(sorted(_CARDINALS)) + r")"
+# A number only counts as quantity evidence next to a post-count noun: "ocho plazas",
+# "8 nuevas plazas" (up to two filler words, never "de"/"del" so "8 de noviembre" cannot
+# bridge to a later noun) or "plazas: 8". A bare date or id is not a count.
+_POST_COUNT = re.compile(
+    r"\b" + _NUMBER + r"\s+(?:(?!del?\b)\w+\s+){0,2}" + _POST_NOUN + r"\b"
+    r"|\b" + _POST_NOUN + r"\s*[:=]\s*" + _NUMBER + r"\b"
+)
 _MONEY = re.compile(r"\d[\d.,]*\s*(?:euros|€)|€\s*\d[\d.,]*", re.IGNORECASE)
 
 
@@ -183,10 +192,9 @@ def _has_evidence(attribute: str, claim: str, claim_stems: set[str]) -> bool:
     if attribute == "deadline":
         return bool(claim_stems & _DEADLINE_EVIDENCE) or bool(_DEADLINE_PERIOD.search(fold(claim)))
     if attribute == "quantity":
-        # Cardinal words are matched on the raw tokens so retrieval stopwords ("un",
-        # "una") cannot erase them; only digits *inside a monetary amount*
-        # (e.g. "1.200 euros") are excluded from the digit check.
-        if any(t in _CARDINALS for t in re.findall(r"\w+", fold(claim))):
-            return True
-        return any(ch.isdigit() for ch in _MONEY.sub(" ", claim))
+        # Evidence is a number adjacent to a post-count noun (see `_POST_COUNT`); the
+        # claim is folded and monetary amounts are blanked first so "1.200 euros" and
+        # "8 de noviembre" never qualify. Cardinals match on raw tokens, so retrieval
+        # stopwords ("un", "una") cannot erase them.
+        return bool(_POST_COUNT.search(_MONEY.sub(" ", fold(claim))))
     return True
