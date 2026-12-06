@@ -157,7 +157,7 @@ _NUMBER = r"(?:\d+|" + "|".join(sorted(_CARDINALS)) + r")"
 # "8 nuevas plazas" (up to two filler words, never "de"/"del" so "8 de noviembre" cannot
 # bridge to a later noun) or "plazas: 8". A bare date or id is not a count.
 _POST_COUNT = re.compile(
-    r"\b" + _NUMBER + r"\s+(?:(?!del?\b)\w+\s+){0,2}" + _POST_NOUN + r"\b"
+    r"\b" + _NUMBER + r"(?:\s*\(\d+\))?\s+(?:(?!del?\b)\w+\s+){0,2}" + _POST_NOUN + r"\b"
     r"|\b" + _POST_NOUN + r"\s*[:=]\s*" + _NUMBER + r"\b"
 )
 _MONEY = re.compile(r"\d[\d.,]*\s*(?:euros|€)|€\s*\d[\d.,]*", re.IGNORECASE)

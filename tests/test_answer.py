@@ -527,6 +527,9 @@ def test_deadline_evidence_still_accepts_period_phrases(claim: str) -> None:
         ("Una plaza de Subalterno.", True),
         ("Se ofertan dos nuevas vacantes.", True),
         ("Plazas: 8", True),
+        ("Se convoca una (1) plaza de Subalterno.", True),
+        ("Se cubren cinco (5) puestos de Agente.", True),
+        ("Puesto 8 de la lista.", False),
         ("Se cubren veinte puestos de Agente.", True),
     ],
 )
