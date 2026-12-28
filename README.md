@@ -76,6 +76,30 @@ How to read it:
 - **citation validity**: every emitted citation resolves to an indexed chunk with a verbatim quote and the right URL. This is true by construction of the validator, so 100% is expected, not an accomplishment.
 - **abstention (out-of-corpus)**: 14/14 on these questions. The abstention rule (75% of question content terms plus every capitalised name must be in a retrieved passage) was adjusted while looking at this same dataset, so treat it as tuned on it, not as a held-out measurement.
 
+### Retrieval benchmark on a larger corpus
+
+`python -m benchmarks.retrieval` (source checkout only) indexes 131 job-call extracts from six BOE issues and ranks documents for 42 frozen questions, using the same FTS5 retriever as the demo. Many documents differ only in the post or the town. It measures retrieval only: no answers, no abstention. Corpus and provenance: [`benchmarks/boe/SOURCES.md`](benchmarks/boe/SOURCES.md).
+
+| measure | value |
+|---|---|
+| documents / chunks | 131 / 286 |
+| queries | 42 |
+| hit@1 | 40/42 = 95.2% |
+| hit@5 | 42/42 = 100.0% |
+| MRR | 0.976 |
+| index time (parse, chunk, index) | 0.906 s |
+| query latency, median / p95 | 2.02 / 11.43 ms |
+| machine (latency only) | x86_64 Linux, 2 CPU cores, Python 3.14.9, SQLite 3.53.1 |
+
+Rendered from `benchmarks/results.json` (`--markdown`; `--write` re-measures). The test suite fails if the quality figures or per-question ranks drift; timings are not checked.
+
+Limits:
+- The questions were written by one author after reading the corpus, and often reuse the town or post name. Expect worse on real users' wording; this is not a held-out or independent set.
+- One gold document per question, 42 questions: one question is about 2.4 points.
+- One narrow text type (short, formulaic local-government notices) from about one week. It says nothing about long or varied documents.
+- A rank is a document's best chunk; hit@5 counts five distinct documents, unlike the 11-document eval above, which counts five chunks.
+- Latency is one run on a small machine and includes ranking every matching chunk.
+
 ### Synonyms: a failure found by a live run, and the measured fix
 
 A live agent asked this system "¿Cuántos puestos de subalterno ofrece el Ayuntamiento de Torrox?" and got an abstention, because the notice says *plazas*, not *puestos*. `src/sovereign_rag/application/synonyms.py` now holds a small, explicit table (plaza/puesto/vacante, solicitud/instancia, personarse/comparecer, plazo/tiempo) used both to widen the FTS query and to compare stems. Words outside the table match literally, as before.
@@ -105,7 +129,7 @@ What is still wrong, kept visible on purpose:
 
 ## Limitations
 
-- Tiny corpus (11 documents from one BOE issue, 2026-11-03); the evaluation is small and partly tuned on its own questions.
+- Tiny demo corpus (11 documents from one BOE issue, 2026-11-03); the answer evaluation is small and partly tuned on its own questions. The 131-document benchmark above covers retrieval only.
 - Lexical retrieval only; no stemming beyond a crude prefix match, a four-group hand-written synonym table (see below), no embeddings in use.
 - The extractive model quotes sentences; it does not answer in its own words and can return a sentence that is on topic but does not contain the specific fact asked for.
 - Support checking is word overlap, so it catches fabricated or misattributed citations but not subtle meaning errors. Citations prove *where* text came from, not that the answer is right.
