@@ -35,8 +35,8 @@ DATES = (
 EXCLUDED: frozenset[str] = frozenset()
 MARKER = "referente a la convocatoria para proveer"
 BASE = "https://www.boe.es"
-# "Town, 3 de noviembre de 2026.–El Alcalde, Name Surname."
-SIGNATURE = re.compile(r"^[^\d]{1,120}, \d{1,2} de [a-z]+ de \d{4}\s*\.\s*[–—-]")
+# "Town, 3 de noviembre de 2026.-El Alcalde, Name Surname." (any dash)
+SIGNATURE = re.compile(r"^[^\d]{1,120}, \d{1,2} de [a-z]+ de \d{4}\s*\.\s*[–—-]")  # noqa: RUF001
 ID = re.compile(r"BOE-A-\d{4}-\d+")
 
 

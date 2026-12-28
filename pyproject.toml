@@ -33,11 +33,11 @@ target-version = "py312"
 select = ["E", "F", "I", "B", "UP", "SIM", "RUF", "BLE"]
 
 [tool.pyright]
-include = ["src", "tests"]
+include = ["src", "tests", "benchmarks"]
 typeCheckingMode = "strict"
 pythonVersion = "3.12"
 
 [tool.pytest.ini_options]
 addopts = "-q --cov=sovereign_rag --cov-report=term-missing --cov-fail-under=85"
 testpaths = ["tests"]
-pythonpath = ["src"]
+pythonpath = ["src", "."]

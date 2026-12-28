@@ -6,6 +6,7 @@
 - Deadline evidence no longer accepts `hábil`, `naturaleza`, `naturalización` or `recursos naturales` as a period term (6-letter prefix collisions `habil`/`natura`); `10 días hábiles/naturales` and `<number> hábiles/naturales` still match. Eval outputs unchanged.
 
 ### Added
+- Retrieval benchmark (`python -m benchmarks.retrieval`): 131 public BOE job-call extracts, 42 frozen queries, hit@1/5, MRR and timings in `benchmarks/results.json`, with a drift test. Not shipped in the wheel.
 - `sovereign-rag-eval --json`: versioned (schema 1) per-question diagnostics with dataset identity (file name, SHA-256), retrieved documents, abstention reason, citation counts and failure reasons. The default text report and its denominators are unchanged.
 
 ## 0.1.0
