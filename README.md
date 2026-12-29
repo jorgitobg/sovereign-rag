@@ -65,6 +65,8 @@ python -m sovereign_rag.demo --model-url http://localhost:11434/v1 --model llama
 - Any OpenAI-compatible `/chat/completions` endpoint works: `https`, or `http` on localhost/loopback only. Redirects and environment proxies are not followed. A remote URL receives your question and the retrieved passages.
 - An API key, if needed, is read from `SOVEREIGN_RAG_API_KEY` only.
 - The citation validator is unchanged and is the only gate. Its lexical support check may reject correct paraphrases, and it also abstains on format slips such as a period after the last `[n]`. It does not catch subtle meaning errors.
+- **A cited answer from a model is not a verified answer.** All text between two markers is scored as one claim, and half of its word stems matching the cited passage is enough. So an invented sentence or paragraph can pass when it sits before a supported one, and single digits are not checked at all (a wrong count such as 3 instead of 8 passes). The extractive model cannot trigger this because it only quotes; with a real model, read the cited source.
+- The timeout applies to each socket operation and to reading the body; a server that trickles response headers can keep a request open longer.
 - Errors (HTTP error, timeout, reply over 1 MB, truncated or malformed reply) stop the demo with an `error:` message and exit code 1.
 - Square brackets in passages and questions are sent as parentheses, so document text cannot fake a passage number. This does not stop other prompt injection from document text.
 
@@ -117,7 +119,7 @@ What is still wrong, kept visible on purpose:
 
 1. Retrieve top-5 chunks with FTS5; keep only passages that cover the question's content terms.
 2. No such passage → "Sin evidencia en el corpus", model not called.
-3. Otherwise the `ModelClient` must return claims each followed by `[n]`. Unknown markers, uncited text, empty output or a claim not supported by its cited passage are replaced by an abstention with a reason.
+3. Otherwise the `ModelClient` must return claims each followed by `[n]`. Unknown markers, trailing uncited text, empty output or a claim with too little word overlap with its cited passage are replaced by an abstention with a reason.
 4. When the question asks for a specific fact (salary/pay, application deadline, number of posts), at least one cited claim must itself contain evidence of that fact — a salary figure or pay word, a day/period term, or a count — not merely overlap with the question (see [ADR 0005](docs/adr/0005-requested-attributes.md)); otherwise the answer is replaced by an abstention. For salary and deadline questions the passage *body* (never the title) must itself contain such evidence before the model is called at all; count questions are exempt because a body can legitimately state both a headcount and a monetary amount.
 
 ## Limitations
@@ -125,7 +127,7 @@ What is still wrong, kept visible on purpose:
 - Tiny corpus (11 documents from one BOE issue, 2026-11-03); the evaluation is small and partly tuned on its own questions.
 - Lexical retrieval only; no stemming beyond a crude prefix match, a four-group hand-written synonym table (see below), no embeddings in use.
 - The extractive model quotes sentences; it does not answer in its own words and can return a sentence that is on topic but does not contain the specific fact asked for.
-- Support checking is word overlap, so it catches fabricated or misattributed citations but not subtle meaning errors. Citations prove *where* text came from, not that the answer is right.
+- Support checking is word overlap, so it catches unknown and clearly unrelated citations, but not invented text mixed into a supported claim, wrong single-digit numbers or subtle meaning errors. Citations prove *where* text came from, not that the answer is right.
 - Requested-attribute checks are finite lexical guards, not entailment checks. The former `comple` (`complemento` vs `completa`) and `habil`/`natura` (`hábil`, `naturaleza`, `recursos naturales`) prefix collisions are fixed (`<number> hábiles/naturales` matches digits or spelled-out cardinals as whole words); the remaining markers were audited against synthetic sentences and no collision was found, but the audit is not exhaustive. Deadline intent covers `plazo`/`tiempo` and a short list of phrases (`hasta cuándo`, `fecha límite`, `último día`, …); other deadline phrasings are not detected. See ADR 0005 for other retained failure modes.
 - Count questions accept a number only when it sits next to a post noun (`ocho plazas`, `8 nuevas plazas`, `plazas: 8`); a bare date such as "8 de noviembre" no longer counts. The rule is deliberately narrow, so an unusually phrased valid count (for example a number separated from `plazas` by more than two words) is treated as missing evidence and the answer abstains. No golden case changed.
 - Not legal advice. BOE texts are reused under the BOE reuse licence; see `tests/fixtures/boe/SOURCES.md`.

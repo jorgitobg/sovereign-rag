@@ -35,6 +35,8 @@ _SYSTEM = (
 # cannot look like a passage number or a citation.
 _NO_BRACKETS = str.maketrans("[]", "()")
 _CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]")
+# Bidirectional overrides and marks can visually reorder a printed answer.
+_BIDI = re.compile(r"[\u200e\u200f\u202a-\u202e\u2066-\u2069]")
 _HUGE_MARKER = re.compile(r"\[\d{10,}\]")
 
 
@@ -58,12 +60,15 @@ def _is_loopback(host: str) -> bool:
 
 def _endpoint(base_url: str) -> str:
     """Validate the base URL. Errors never echo it: it may carry credentials."""
+    # urlsplit silently drops tabs and newlines and ignores an empty "?" or "#".
+    if any(ch in "?#" or ch.isspace() or not ch.isprintable() for ch in base_url):
+        raise ValueError("model URL has spaces, control characters, a query or a fragment")
     try:
         parts = urlsplit(base_url)
         host, _ = parts.hostname, parts.port  # .port raises on a malformed port
     except ValueError:
         raise ValueError("invalid model URL") from None
-    if not host or "@" in parts.netloc or parts.query or parts.fragment:
+    if not host or "@" in parts.netloc:
         raise ValueError("model URL needs a host and no credentials, query or fragment")
     if not (parts.scheme == "https" or (parts.scheme == "http" and _is_loopback(host))):
         raise ValueError("model URL must be https, or http on localhost/loopback")
@@ -78,8 +83,16 @@ def _content(raw: bytes) -> str:
     try:
         choice = json.loads(raw)["choices"][0]
         content = choice["message"]["content"]
+        if isinstance(content, str):
+            content = content.replace("\r\n", "\n")
         truncated = choice.get("finish_reason") == "length"
-        if not isinstance(content, str) or _CONTROL.search(content) or _HUGE_MARKER.search(content):
+        if (
+            not isinstance(content, str)
+            or "\r" in content
+            or _CONTROL.search(content)
+            or _BIDI.search(content)
+            or _HUGE_MARKER.search(content)
+        ):
             raise ValueError("unusable content")
         content.encode("utf-8")  # rejects lone surrogates
     except (ValueError, LookupError, TypeError, AttributeError, RecursionError):

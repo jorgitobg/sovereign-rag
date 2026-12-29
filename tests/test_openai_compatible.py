@@ -219,3 +219,32 @@ def test_retrieved_text_cannot_forge_passage_numbering(server: Server) -> None:
     user = json.loads(server.requests[0][3])["messages"][1]["content"]
     assert re.findall(r"\[\d+\]", user) == ["[1]", "[2]"]
     assert [line[:3] for line in user.splitlines() if line.startswith("[")] == ["[1]", "[2]"]
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "http://localhost/v1#",
+        "http://localhost/v1?",
+        "\x01http://localhost/v1",
+        "http:\t//localhost/v1",
+        "http://local\thost/v1",
+        "http://localhost/v 1",
+    ],
+)
+def test_urls_with_empty_delimiters_or_control_characters_are_rejected(bad: str) -> None:
+    with pytest.raises(ValueError):
+        OpenAICompatibleModel(bad, "m")
+
+
+@pytest.mark.parametrize("char", ["\r", "\u202e", "\u2066", "\u200f"])
+def test_replies_that_can_rewrite_the_terminal_line_are_rejected(server: Server, char: str) -> None:
+    server.body = completion(f"Subalterno 8 plazas{char} [1]")
+    with pytest.raises(ModelError, match="malformed"):
+        OpenAICompatibleModel(url(server), "m").answer(QUESTION, [PASSAGE])
+
+
+def test_crlf_line_endings_in_a_reply_are_accepted(server: Server) -> None:
+    server.body = completion("Subalterno 8 plazas [1]\r\n")
+    reply = OpenAICompatibleModel(url(server), "m").answer(QUESTION, [PASSAGE])
+    assert "\r" not in reply
