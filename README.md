@@ -4,7 +4,7 @@ Offline-first question answering over a small public Spanish corpus (BOE open da
 
 **What it is today (v0.1):** a small, deterministic, dependency-free pipeline (BOE XML → paragraph chunks → SQLite FTS5/BM25 retrieval → *extractive* answer → citation validation). It runs with no network, no API keys and no model.
 
-**What it is not:** there is **no LLM** and **no semantic/neural retrieval** in this version. The demo "model" copies the best-matching sentence out of a retrieved passage; it cannot paraphrase, reason or combine facts. The `ModelClient` port is where a real local model would plug in (not implemented yet).
+**What it is not:** no LLM is bundled or used by default, and there is **no semantic/neural retrieval**. The demo "model" copies the best-matching sentence out of a retrieved passage; it cannot paraphrase, reason or combine facts. An optional adapter can call a [local model](#using-a-local-model) through the `ModelClient` port.
 
 ## Quickstart
 
@@ -50,6 +50,23 @@ A: Sin evidencia en el corpus para responder a esta pregunta. (motivo: no_eviden
 ```
 
 Note the third answer: it is correct but is a whole sentence, not the short span "nine days" — that is the extractive model, not a bug.
+
+## Using a local model
+
+Optional, demo only. With [Ollama](https://ollama.com) running and a model pulled:
+
+```bash
+ollama pull llama3.2
+python -m sovereign_rag.demo --model-url http://localhost:11434/v1 --model llama3.2
+```
+
+**No model quality figure has been measured**: the tests use a fake server on loopback, and every number in this README comes from the extractive model.
+
+- Any OpenAI-compatible `/chat/completions` endpoint works: `https`, or `http` on localhost/loopback only. Redirects and environment proxies are not followed. A remote URL receives your question and the retrieved passages.
+- An API key, if needed, is read from `SOVEREIGN_RAG_API_KEY` only.
+- The citation validator is unchanged and is the only gate. Its lexical support check may reject correct paraphrases, and it also abstains on format slips such as a period after the last `[n]`. It does not catch subtle meaning errors.
+- Errors (HTTP error, timeout, reply over 1 MB, truncated or malformed reply) stop the demo with an `error:` message and exit code 1.
+- Square brackets in passages and questions are sent as parentheses, so document text cannot fake a passage number. This does not stop other prompt injection from document text.
 
 ## Evaluation
 
