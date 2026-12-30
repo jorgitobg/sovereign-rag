@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import stat
 from pathlib import Path
 
 from sovereign_rag.adapters.boe_xml import parse_boe
@@ -29,10 +30,15 @@ def default_paraphrase_golden_path() -> Path:
 
 
 def build_retriever(corpus: Path) -> tuple[SqliteFtsRetriever, list[IngestIssue]]:
-    """Index every ``*.xml`` in ``corpus`` in memory. Raises FileNotFoundError if it is missing."""
-    if not corpus.is_dir():
+    """Index every ``*.xml`` in ``corpus`` in memory. Raises OSError if missing or unreadable."""
+    # Not is_dir()/glob(): they can turn a permission error into "missing" or "empty".
+    try:
+        is_dir = stat.S_ISDIR(corpus.stat().st_mode)
+    except (FileNotFoundError, NotADirectoryError):
+        is_dir = False
+    if not is_dir:
         raise FileNotFoundError(f"corpus directory not found: {corpus}")
-    chunks, issues = ingest_files(corpus.glob("*.xml"), parse_boe)
+    chunks, issues = ingest_files((p for p in corpus.iterdir() if p.match("*.xml")), parse_boe)
     retriever = SqliteFtsRetriever()
     retriever.index(chunks)
     return retriever, issues

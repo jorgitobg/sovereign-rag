@@ -83,6 +83,9 @@ class SqliteFtsRetriever:
         )
         self._db.commit()
 
+    def is_empty(self) -> bool:
+        return self._db.execute("SELECT 1 FROM chunks LIMIT 1").fetchone() is None
+
     def search(self, query: str, k: int = 5) -> list[Hit]:
         terms = query_terms(query)
         if not terms:
