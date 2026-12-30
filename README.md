@@ -20,7 +20,35 @@ sovereign-rag-eval          # or: python -m sovereign_rag.eval
 sovereign-rag-demo "¿Cuántas plazas de Subalterno convoca el Ayuntamiento de Torrox?"
 ```
 
-Development: `pip install -e '.[dev]'`, then `ruff check . && ruff format --check . && pyright && pytest` (coverage gate 85%).
+Development: `pip install -e '.[dev,mcp]'`, then `ruff check . && ruff format --check . && pyright && pytest` (coverage gate 85%).
+
+## MCP tool
+
+The optional `[mcp]` extra (official [`mcp`](https://pypi.org/project/mcp/) SDK 2.x) serves cited answering over stdio. The core package stays dependency-free.
+
+```bash
+pip install -e '.[mcp]'      # from the clone
+sovereign-rag-mcp            # or: sovereign-rag-mcp --corpus /path/to/boe-xml
+```
+
+The client starts the server itself; you only register the command. In the common `mcpServers` format (use the absolute path of the script if it is not on the client's `PATH`):
+
+```json
+{
+  "mcpServers": {
+    "sovereign-rag": {
+      "command": "/absolute/path/to/.venv/bin/sovereign-rag-mcp",
+      "args": ["--corpus", "/absolute/path/to/boe-xml"]
+    }
+  }
+}
+```
+
+Omit `args` to use the bundled sample corpus.
+
+It exposes one tool, `ask(question)` (at most 500 characters; blank or longer questions are tool errors). The result has `answer`, `abstained`, `reason` and `citations` (`id`, `title`, `url`, `quote`). The answering policy and its [limitations](#limitations) are the same as in the demo. A missing corpus directory, or one without a parsable BOE XML file, stops the server at start-up with an error on stderr; unparsable files are skipped with a warning. The index is built in memory at start-up, so restart the server after changing the corpus.
+
+**Which tool for what:** use [`jorgitobg/mcp-toolbox`](https://github.com/jorgitobg/mcp-toolbox) to search the BOE and fetch documents; it does not produce cited answers. Use this one to ask a question of a local folder of BOE XML files and get an extractive answer with citations, or an abstention. It does not search or download anything.
 
 ## Demo output
 
@@ -115,6 +143,6 @@ What is still wrong, kept visible on purpose:
 
 ## Layout
 
-`domain/` (types, ports) · `application/` (ingest, answer policy) · `adapters/` (BOE XML, FTS5, hashing embedder, extractive model) · `demo.py`, `eval.py` · spec in `docs/spec/`, decisions in `docs/adr/`.
+`domain/` (types, ports) · `application/` (ingest, answer policy) · `adapters/` (BOE XML, FTS5, hashing embedder, extractive model) · `demo.py`, `eval.py`, `mcp_cli.py`/`mcp_server.py` (optional MCP tool) · spec in `docs/spec/`, decisions in `docs/adr/`.
 
 Licence: Apache-2.0.

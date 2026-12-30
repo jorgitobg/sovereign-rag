@@ -6,6 +6,7 @@
 - Deadline evidence no longer accepts `hábil`, `naturaleza`, `naturalización` or `recursos naturales` as a period term (6-letter prefix collisions `habil`/`natura`); `10 días hábiles/naturales` and `<number> hábiles/naturales` still match. Eval outputs unchanged.
 
 ### Added
+- Optional `[mcp]` extra (`mcp>=2,<3`) and `sovereign-rag-mcp` console script: an MCP stdio server with one tool, `ask(question)` (up to 500 characters), returning answer, abstention flag and reason, and citations; `--corpus` selects the BOE XML directory, and a missing or empty one is an explicit error. The core package still has no dependencies.
 - `sovereign-rag-eval --json`: versioned (schema 1) per-question diagnostics with dataset identity (file name, SHA-256), retrieved documents, abstention reason, citation counts and failure reasons. The default text report and its denominators are unchanged.
 
 ## 0.1.0
