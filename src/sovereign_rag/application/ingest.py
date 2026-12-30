@@ -53,6 +53,9 @@ def ingest_files(
     issues: list[IngestIssue] = []
     for path in sorted(paths):
         try:
+            if path.exists() and not path.is_file():  # reading a FIFO would block forever
+                issues.append(IngestIssue(path.name, "not a regular file"))
+                continue
             doc = parser(path.read_bytes())
         except (ValueError, OSError) as exc:
             issues.append(IngestIssue(path.name, str(exc)))

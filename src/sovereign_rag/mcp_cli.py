@@ -24,14 +24,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         if (exc.name or "").split(".")[0] != "mcp":
             raise
         print(
-            "error: the MCP server needs the optional extra: pip install 'sovereign-rag[mcp]'",
+            "error: the MCP server needs the optional extra; "
+            "from a clone of the repository run: pip install -e '.[mcp]'",
             file=sys.stderr,
         )
         return 2
     corpus: Path = args.corpus or default_corpus_dir()
     try:
         retriever, issues = build_retriever(corpus)
-    except FileNotFoundError as exc:
+    except OSError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
     for issue in issues:

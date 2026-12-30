@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Fixed
+- Corpus loading: an XML file with an unknown declared encoding or a non-regular `*.xml` entry (such as a FIFO) is skipped with a warning instead of crashing or hanging start-up; an unreadable corpus directory reports the operating-system error.
 - Deadline evidence no longer accepts `hábil`, `naturaleza`, `naturalización` or `recursos naturales` as a period term (6-letter prefix collisions `habil`/`natura`); `10 días hábiles/naturales` and `<number> hábiles/naturales` still match. Eval outputs unchanged.
 
 ### Added

@@ -2,8 +2,10 @@
 
 import json
 import os
+import re
 import subprocess
 import sys
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -164,7 +166,8 @@ def test_missing_extra_is_an_explicit_message(
     assert mcp_cli.main(["--corpus", str(FIXTURES)]) == 2
     out, err = capsys.readouterr()
     assert out == ""
-    assert "sovereign-rag[mcp]" in err
+    assert "pip install -e '.[mcp]'" in err and "clone" in err
+    assert "sovereign-rag[mcp]" not in err
 
 
 def test_core_imports_without_mcp() -> None:
@@ -193,3 +196,95 @@ def test_tool_in_process() -> None:
     ok, blank = anyio.run(run)
     assert payload(ok)["citations"]
     assert blank.is_error
+
+
+def assert_markers_index_citations(answer: dict[str, Any]) -> None:
+    markers = [int(n) for n in re.findall(r"\[(\d+)\]", answer["answer"])]
+    # first appearances number the citations 1..len, so [n] is citations[n - 1]
+    assert list(dict.fromkeys(markers)) == list(range(1, len(answer["citations"]) + 1))
+
+
+def test_stdio_markers_match_citation_order() -> None:
+    _, (result,) = call("Qué tribunal conoce el recurso contencioso-administrativo 2067/2026")
+    answer = payload(result)
+    assert answer["abstained"] is False
+    assert_markers_index_citations(answer)
+
+
+def test_repeated_and_reordered_markers_are_renumbered() -> None:
+    from mcp import Client
+
+    from sovereign_rag.domain.models import Chunk
+    from sovereign_rag.mcp_server import build_server
+    from sovereign_rag.wiring import build_retriever
+
+    seen: list[Chunk] = []
+
+    class Model:
+        def answer(self, question: str, passages: Sequence[Chunk]) -> str:
+            seen.extend(passages)
+            first, second = (p.text.replace("[", "(") for p in passages[:2])
+            return f"{second} [2] {first} [1] {second} [2]"
+
+    retriever, _ = build_retriever(FIXTURES)
+
+    async def run() -> CallToolResult:
+        async with Client(build_server(retriever, Model())) as client:
+            return await client.call_tool("ask", {"question": "Ayuntamiento convocatoria plazas"})
+
+    answer = payload(anyio.run(run))
+    assert_markers_index_citations(answer)
+    assert [c["id"] for c in answer["citations"]] == [seen[1].id, seen[0].id]
+    assert re.findall(r"\[\d\]", answer["answer"]) == ["[1]", "[2]", "[1]"]
+
+
+def run_server(corpus: Path) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, *server_args(corpus)],
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        env={**os.environ, "PYTHONPATH": str(SRC)},
+        text=True,
+        timeout=20,
+    )
+
+
+def assert_refused(done: subprocess.CompletedProcess[str], *expected: str) -> None:
+    assert done.returncode == 2, done.stderr
+    assert done.stdout == ""
+    assert "Traceback" not in done.stderr
+    for text in expected:
+        assert text in done.stderr
+
+
+def test_unknown_xml_encoding_is_skipped(tmp_path: Path) -> None:
+    (tmp_path / "bad.xml").write_text('<?xml version="1.0" encoding="nope"?><a/>')
+    assert_refused(run_server(tmp_path), "warning: skipped bad.xml", "no usable BOE XML")
+
+
+def test_non_regular_files_are_skipped(tmp_path: Path) -> None:
+    os.mkfifo(tmp_path / "pipe.xml")
+    (tmp_path / "dir.xml").mkdir()
+    assert_refused(
+        run_server(tmp_path),
+        "skipped pipe.xml: not a regular file",
+        "skipped dir.xml: not a regular file",
+    )
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root ignores permissions")
+@pytest.mark.parametrize(
+    ("locked", "mode"), [("corpus", 0o000), ("parent", 0o000), ("file", 0o000)]
+)
+def test_unreadable_corpus_reports_the_os_error(tmp_path: Path, locked: str, mode: int) -> None:
+    corpus = tmp_path / "parent" / "corpus"
+    corpus.mkdir(parents=True)
+    xml = corpus / "a.xml"
+    xml.write_text("<a/>")
+    target = {"corpus": corpus, "parent": corpus.parent, "file": xml}[locked]
+    before = target.stat().st_mode
+    target.chmod(mode)
+    try:
+        assert_refused(run_server(corpus), "Permission denied")
+    finally:
+        target.chmod(before)

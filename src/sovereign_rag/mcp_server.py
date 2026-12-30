@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Annotated, TypedDict
 
 from mcp.server.mcpserver import MCPServer
@@ -10,7 +11,8 @@ from pydantic import Field
 
 from sovereign_rag.adapters.extractive import ExtractiveModel
 from sovereign_rag.application.answer import answer_question
-from sovereign_rag.domain.ports import Retriever
+from sovereign_rag.domain.models import Answer
+from sovereign_rag.domain.ports import ModelClient, Retriever
 
 MAX_QUESTION_CHARS = 500
 
@@ -29,9 +31,30 @@ class AskResult(TypedDict):
     citations: list[CitationResult]
 
 
-def build_server(retriever: Retriever) -> MCPServer:
+def _to_result(answer: Answer) -> AskResult:
+    """List each cited passage once and renumber the markers so ``[n]`` is ``citations[n - 1]``.
+
+    The core numbers markers by retrieved passage and returns one citation per marker, in order.
+    """
+    citations: dict[str, CitationResult] = {}
+    numbers: list[str] = []
+    for c in answer.citations:
+        citations.setdefault(
+            c.chunk_id, {"id": c.chunk_id, "title": c.title, "url": c.url, "quote": c.quote}
+        )
+        numbers.append(f"[{list(citations).index(c.chunk_id) + 1}]")
+    renumbered = iter(numbers)
+    return {
+        "answer": re.sub(r"\[\d+\]", lambda _: next(renumbered), answer.text),
+        "abstained": answer.abstained,
+        "reason": answer.reason,
+        "citations": list(citations.values()),
+    }
+
+
+def build_server(retriever: Retriever, model: ModelClient | None = None) -> MCPServer:
     server = MCPServer("sovereign-rag", log_level="WARNING")
-    model = ExtractiveModel()
+    client = model or ExtractiveModel()
 
     # Async on purpose: a sync tool would run in a worker thread, and the SQLite
     # connection behind the retriever is bound to the thread that created it.
@@ -45,16 +68,6 @@ def build_server(retriever: Retriever) -> MCPServer:
         """
         if not question.strip():
             raise ToolError("question is empty")
-        result = answer_question(question, retriever, model)
-        citations: dict[str, CitationResult] = {
-            c.chunk_id: {"id": c.chunk_id, "title": c.title, "url": c.url, "quote": c.quote}
-            for c in result.citations
-        }
-        return {
-            "answer": result.text,
-            "abstained": result.abstained,
-            "reason": result.reason,
-            "citations": list(citations.values()),
-        }
+        return _to_result(answer_question(question, retriever, client))
 
     return server

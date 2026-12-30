@@ -22,7 +22,7 @@ def _text(root: ET.Element, path: str) -> str:
 def parse_boe(payload: bytes) -> Document:
     try:
         root = ET.fromstring(payload)
-    except ET.ParseError as exc:
+    except (ET.ParseError, LookupError) as exc:  # LookupError: unknown encoding
         raise ValueError(f"invalid XML: {exc}") from exc
     doc_id = _text(root, "metadatos/identificador")
     title = _text(root, "metadatos/titulo")

@@ -46,9 +46,9 @@ The client starts the server itself; you only register the command. In the commo
 
 Omit `args` to use the bundled sample corpus.
 
-It exposes one tool, `ask(question)` (at most 500 characters; blank or longer questions are tool errors). The result has `answer`, `abstained`, `reason` and `citations` (`id`, `title`, `url`, `quote`). The answering policy and its [limitations](#limitations) are the same as in the demo. A missing corpus directory, or one without a parsable BOE XML file, stops the server at start-up with an error on stderr; unparsable files are skipped with a warning. The index is built in memory at start-up, so restart the server after changing the corpus.
+It exposes one tool, `ask(question)` (at most 500 characters; blank or longer questions are tool errors). The result has `answer`, `abstained`, `reason` and `citations` (`id`, `title`, `url`, `quote`). A marker `[n]` in `answer` refers to the n-th entry of `citations`. The answering policy and its [limitations](#limitations) are the same as in the demo. A missing corpus directory, or one without a parsable BOE XML file, stops the server at start-up with an error on stderr; unparsable, unreadable and non-regular files are skipped with a warning. The index is built in memory at start-up, so restart the server after changing the corpus.
 
-**Which tool for what:** use [`jorgitobg/mcp-toolbox`](https://github.com/jorgitobg/mcp-toolbox) to search the BOE and fetch documents; it does not produce cited answers. Use this one to ask a question of a local folder of BOE XML files and get an extractive answer with citations, or an abstention. It does not search or download anything.
+**Which tool for what:** use [`jorgitobg/mcp-toolbox`](https://github.com/jorgitobg/mcp-toolbox) to search and read the 11 static BOE documents bundled with it (no live BOE access); it does not produce cited answers. Use this one to ask a question of a local folder of BOE XML files and get an extractive answer with citations, or an abstention. It does not search or download anything.
 
 ## Demo output
 

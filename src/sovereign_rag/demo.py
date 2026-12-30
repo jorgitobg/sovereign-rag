@@ -27,7 +27,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = ap.parse_args(argv)
     try:
         retriever, issues = build_retriever(args.corpus or default_corpus_dir())
-    except FileNotFoundError as exc:
+    except OSError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
     for issue in issues:
